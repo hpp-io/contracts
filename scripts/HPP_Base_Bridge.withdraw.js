@@ -12,9 +12,9 @@ const cfg = require("./HPP_Base_Bridge.config");
  * RECIPIENT  optional, address that receives HPP on Ethereum (default: the sender)
  *
  * This only starts the withdrawal (burns HPP on Base). The tokens are released on
- * Ethereum after two more L1 transactions, prove and finalize, which this script
- * does not send. Whether a bridge UI (Superbridge, Brid.gg) can complete a withdrawal
- * started here has not been verified yet; confirm it on testnet before using mainnet.
+ * Ethereum after two more L1 transactions, sent by HPP_Base_Bridge.proveWithdrawal.js
+ * and then HPP_Base_Bridge.finalizeWithdrawal.js. Run the prove script soon after
+ * this one: it needs proof data that public Base RPCs only serve for recent blocks.
  */
 async function withdraw({ signer, pair, amount, recipient, minGasLimit = cfg.DEFAULT_MIN_GAS_LIMIT }) {
   const token = await cfg.verifyL2Token(signer.provider, pair);
@@ -45,7 +45,7 @@ async function main() {
   console.log(`Route: ${pair.label}`);
   console.log("Account:", signer.address);
   const receipt = await withdraw({ signer, pair, amount, recipient });
-  console.log("Next: prove, then finalize on Ethereum, using withdrawal transaction", receipt.hash);
+  console.log("Next: run HPP_Base_Bridge.proveWithdrawal.js on Ethereum with WITHDRAWAL_TX=" + receipt.hash);
 }
 
 module.exports = { withdraw };
