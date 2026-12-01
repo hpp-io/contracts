@@ -60,6 +60,7 @@ gives it EIP-2612 permit. Its address is fixed by the name, symbol and decimals 
 | - | - | - |
 | L1 HPP | `0xB34e0d1fee60e078D611D4218AFB004b639C7b76` | `0xe33fbE7584EB79e2673abe576B7AC8C0De62565c` |
 | L1StandardBridge | `0xfd0Bf71F60660E2f608ed56e1659C450eB113120` | `0x3154Cf16ccdb4C6d922629664174b904d80F2C35` |
+| OptimismPortal | `0x49f53e41452C74589E85cA1677426Ba426459e85` | `0x49048044D57e1C92A77f79988d21Fa8fAF74E97e` |
 | L2 HPP | `0x6562A6ea4F5B1e4293eD0E6146f6Def41f963305` (created, verified) | `0xE9BB73eD2EC7B9F0BE463ce8aF24f2cF0ae7CCE6` (created, verified) |
 
 Mainnet runs need `ALLOW_MAINNET=true`. `RECIPIENT` is optional and defaults to the sender.
@@ -73,10 +74,29 @@ AMOUNT=10 npx hardhat run scripts/HPP_Base_Bridge.deposit.js --network sepolia
 
 # 3. Start a withdrawal from Base to Ethereum (on the Base side)
 AMOUNT=1 npx hardhat run scripts/HPP_Base_Bridge.withdraw.js --network base_sepolia
+
+# 4. Prove the withdrawal (on the Ethereum side; WITHDRAWAL_TX is the Base transaction from step 3)
+WITHDRAWAL_TX=0x... npx hardhat run scripts/HPP_Base_Bridge.proveWithdrawal.js --network sepolia
+
+# 5. Finalize the withdrawal once its dispute game has resolved (on the Ethereum side)
+WITHDRAWAL_TX=0x... npx hardhat run scripts/HPP_Base_Bridge.finalizeWithdrawal.js --network sepolia
 ```
 
-The withdraw script only starts the withdrawal. Releasing the tokens on Ethereum takes two more
-L1 transactions (prove, then finalize after the finalization window), which are not scripted here.
+The withdraw script only starts the withdrawal. The tokens are released on Ethereum by two more
+L1 transactions through the OptimismPortal: prove, then finalize.
+
+* Run the prove script soon after the withdrawal. It proves against a dispute game whose Base block
+  is at or after the withdrawal and needs `eth_getProof` at exactly that block, which public Base
+  RPCs only serve for recent blocks. The script saves the proof data in `cache/hpp_base_withdrawals`
+  as soon as the block exists and then waits for the game (`PROVE_WAIT_MIN`, default 90 minutes).
+  It can be stopped and started again. `npx hardhat clean` deletes the saved proof data. If the
+  block is already too old, point `BASE_SEPOLIA_RPC_URL` / `BASE_MAINNET_RPC_URL` at a node that
+  serves older proofs.
+* The prove script prints when the dispute game is expected to resolve. Finalize is rejected until
+  then; on Base Sepolia this took about five days. Any account can finalize a withdrawal that
+  another account proved, with `PROOF_SUBMITTER` set to the proving account.
+
+Steps 3 to 5 were run end to end on Sepolia / Base Sepolia. They have not been run on mainnet.
 
 To verify the L2 HPP on BaseScan, submit `scripts/base_bridge_verify/OptimismMintableERC20.standard-input.json`
 as Solidity standard JSON input with:
